@@ -1,0 +1,116 @@
+{
+  "$schema": "../schema/skill-decomposition.schema.json",
+  "meta": {
+    "skill_id": "claude__anthropic__internal_comms",
+    "name": "internal-comms",
+    "skill_layer": "claude_skill",
+    "title": "Internal Comms Skill",
+    "description": "企業內部溝通文件撰寫，根據溝通類型路由至對應模板指引",
+    "schema_version": "2.1.0",
+    "parse_timestamp": "2026-02-22T00:00:00.000Z",
+    "parser_version": "skill-0 v2.1-equivalence",
+    "parsed_by": "claude-opus-manual"
+  },
+  "original_definition": {
+    "source": "anthropics/skills/internal-comms/SKILL.md",
+    "skill_name": "internal-comms",
+    "skill_description": "Internal communications resource for drafting status reports, newsletters, FAQs, and leadership updates."
+  },
+  "decomposition": {
+    "actions": [
+      {
+        "id": "a_001",
+        "name": "Identify Communication Type",
+        "action_type": "llm_inference",
+        "description": "分析使用者需求，識別溝通類型（3P更新/電子報/FAQ/一般溝通）",
+        "deterministic": false,
+        "immutable_elements": ["categories: 3p-updates, newsletter, faq, general"],
+        "mutable_elements": ["user_request"],
+        "side_effects": []
+      },
+      {
+        "id": "a_002",
+        "name": "Load Template Guidelines",
+        "action_type": "io_read",
+        "description": "根據識別的類型載入對應的 examples/ 指引文件",
+        "deterministic": true,
+        "immutable_elements": ["template_dir: examples/"],
+        "mutable_elements": ["template_file"],
+        "side_effects": []
+      },
+      {
+        "id": "a_003",
+        "name": "Generate Communication Content",
+        "action_type": "llm_inference",
+        "description": "按照模板指引生成溝通文件內容",
+        "deterministic": false,
+        "immutable_elements": ["follow_template_guidelines"],
+        "mutable_elements": ["topic", "audience", "key_points"],
+        "side_effects": []
+      }
+    ],
+    "rules": [
+      {
+        "id": "r_001",
+        "name": "Route to Correct Template",
+        "condition_type": "type_check",
+        "condition_expression": "3P updates → 3p-updates.md; newsletters → company-newsletter.md; FAQs → faq-answers.md; else → general-comms.md",
+        "returns": "classification",
+        "fail_action": "branch",
+        "branching_targets": ["3p-updates.md", "company-newsletter.md", "faq-answers.md", "general-comms.md"]
+      },
+      {
+        "id": "r_002",
+        "name": "Check Type Match",
+        "condition_type": "existence_check",
+        "condition_expression": "verify communication type matches an existing guideline template",
+        "returns": "boolean",
+        "fail_action": "escalate",
+        "branching_targets": []
+      }
+    ],
+    "directives": [
+      {
+        "id": "d_001",
+        "name": "Seek Clarification When Unmatched",
+        "directive_type": "strategy",
+        "description": "當溝通類型不匹配現有指引時，主動尋求使用者釐清",
+        "decomposable": false,
+        "related_elements": ["r_002"]
+      },
+      {
+        "id": "d_002",
+        "name": "Template-Driven Content",
+        "directive_type": "principle",
+        "description": "所有生成的內容必須遵循對應模板的格式與風格指引",
+        "decomposable": false,
+        "related_elements": ["a_002", "a_003"]
+      }
+    ]
+  },
+  "execution_paths": [
+    {
+      "path_id": 1,
+      "sequence": ["a_001", "r_001", "r_002", "a_002", "a_003", "d_002"],
+      "condition": "使用者要求撰寫內部溝通文件（類型可辨識）",
+      "expected_outcome": "符合模板指引的溝通文件",
+      "probability": "85%"
+    },
+    {
+      "path_id": 2,
+      "sequence": ["a_001", "r_001", "r_002", "d_001"],
+      "condition": "使用者需求不匹配現有模板",
+      "expected_outcome": "向使用者尋求釐清",
+      "probability": "15%",
+      "_halt": true,
+      "_note": "需要使用者提供更多資訊"
+    }
+  ],
+  "parser_meta": {
+    "paths_enumerated": 2,
+    "max_paths_exceeded": false,
+    "decomposition_depth": 1,
+    "directives_expandable": 0,
+    "requires_deep_parse": false
+  }
+}

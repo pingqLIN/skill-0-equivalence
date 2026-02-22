@@ -1,0 +1,145 @@
+{
+  "$schema": "../schema/skill-decomposition.schema.json",
+  "meta": {
+    "skill_id": "claude__anthropic__algorithmic_art",
+    "name": "algorithmic-art",
+    "skill_layer": "claude_skill",
+    "title": "Algorithmic Art Skill",
+    "description": "使用 p5.js 建立演算法生成式藝術的兩階段系統：哲學描述→互動實作",
+    "schema_version": "2.1.0",
+    "parse_timestamp": "2026-02-22T00:00:00.000Z",
+    "parser_version": "skill-0 v2.1-equivalence",
+    "parsed_by": "claude-opus-manual"
+  },
+  "original_definition": {
+    "source": "anthropics/skills/algorithmic-art/SKILL.md",
+    "skill_name": "algorithmic-art",
+    "skill_description": "Two-phase system for creating algorithmic/generative art using p5.js with seeded randomness and interactive controls."
+  },
+  "decomposition": {
+    "actions": [
+      {
+        "id": "a_001",
+        "name": "Create Aesthetic Movement",
+        "action_type": "llm_inference",
+        "description": "建立命名的計算美學運動，撰寫 4-6 段描述演算法如何產生藝術",
+        "deterministic": false,
+        "immutable_elements": ["paragraph_count: 4-6", "must_name_movement"],
+        "mutable_elements": ["art_concept", "mathematical_basis"],
+        "side_effects": []
+      },
+      {
+        "id": "a_002",
+        "name": "Load Viewer Template",
+        "action_type": "io_read",
+        "description": "從 templates/viewer.html 載入基礎 HTML 模板",
+        "deterministic": true,
+        "immutable_elements": ["template: templates/viewer.html"],
+        "mutable_elements": [],
+        "side_effects": []
+      },
+      {
+        "id": "a_003",
+        "name": "Implement p5.js Algorithm",
+        "action_type": "io_write",
+        "description": "建構自包含 HTML，實作種子隨機性、互動控制、演算法核心邏輯",
+        "deterministic": false,
+        "immutable_elements": ["framework: p5.js", "seeded_randomness", "sidebar_layout"],
+        "mutable_elements": ["algorithm_logic", "parameters", "color_controls"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_004",
+        "name": "Add Interactive Controls",
+        "action_type": "io_write",
+        "description": "加入滑桿、色彩選擇器、種子導航（上一個/下一個/隨機/跳轉）",
+        "deterministic": true,
+        "immutable_elements": ["controls: sliders, color_pickers, seed_nav"],
+        "mutable_elements": ["parameter_ranges", "default_values"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_005",
+        "name": "Apply Anthropic Branding",
+        "action_type": "transform",
+        "description": "套用 Anthropic 品牌元素：Poppins/Lora 字型、淺色系配色",
+        "deterministic": true,
+        "immutable_elements": ["fonts: Poppins, Lora", "color_scheme: light"],
+        "mutable_elements": [],
+        "side_effects": []
+      }
+    ],
+    "rules": [
+      {
+        "id": "r_001",
+        "name": "Verify Seed Reproducibility",
+        "condition_type": "consistency_check",
+        "condition_expression": "same seed must always produce identical output",
+        "returns": "boolean",
+        "fail_action": "error_throw",
+        "branching_targets": []
+      },
+      {
+        "id": "r_002",
+        "name": "Check Algorithm Ratio",
+        "condition_type": "threshold_check",
+        "condition_expression": "90% algorithmic generation, 10% essential parameters",
+        "returns": "boolean",
+        "fail_action": "halt",
+        "branching_targets": []
+      },
+      {
+        "id": "r_003",
+        "name": "No External Dependencies",
+        "condition_type": "validation",
+        "condition_expression": "no external dependencies except p5.js CDN",
+        "returns": "boolean",
+        "fail_action": "error_throw",
+        "branching_targets": []
+      }
+    ],
+    "directives": [
+      {
+        "id": "d_001",
+        "name": "Beauty in Process",
+        "directive_type": "principle",
+        "description": "美在於過程，而非最終畫面——演算法本身就是藝術表達",
+        "decomposable": false,
+        "related_elements": ["a_001", "a_003"]
+      },
+      {
+        "id": "d_002",
+        "name": "Fixed vs Variable Elements",
+        "directive_type": "knowledge",
+        "description": "固定：側邊欄佈局、品牌、種子控制、動作按鈕；可變：演算法、參數、色彩控制",
+        "decomposable": false,
+        "related_elements": ["a_004", "a_005"]
+      },
+      {
+        "id": "d_003",
+        "name": "Meticulously Crafted Algorithms",
+        "directive_type": "principle",
+        "description": "演算法必須反映深厚專業知識，精心製作而非隨意拼湊",
+        "decomposable": true,
+        "decomposition_hint": "可分解為噪聲場、粒子系統、數學關係等具體技術要求",
+        "related_elements": ["a_003"]
+      }
+    ]
+  },
+  "execution_paths": [
+    {
+      "path_id": 1,
+      "sequence": ["a_001", "a_002", "a_003", "r_001", "r_002", "r_003", "a_004", "a_005", "d_001"],
+      "condition": "使用者要求建立新的演算法藝術作品",
+      "expected_outcome": "自包含 HTML 的互動式演算法藝術",
+      "probability": "100%"
+    }
+  ],
+  "parser_meta": {
+    "paths_enumerated": 1,
+    "max_paths_exceeded": false,
+    "decomposition_depth": 2,
+    "directives_expandable": 1,
+    "requires_deep_parse": false
+  }
+}

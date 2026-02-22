@@ -1,0 +1,160 @@
+{
+  "$schema": "../schema/skill-decomposition.schema.json",
+  "meta": {
+    "skill_id": "claude__anthropic__webapp_testing",
+    "name": "webapp-testing",
+    "skill_layer": "claude_skill",
+    "title": "Webapp Testing Skill",
+    "description": "透過 Playwright 測試本地 Web 應用程式，含伺服器管理輔助腳本與判斷流程",
+    "schema_version": "2.1.0",
+    "parse_timestamp": "2026-02-22T00:00:00.000Z",
+    "parser_version": "skill-0 v2.1-equivalence",
+    "parsed_by": "claude-opus-manual"
+  },
+  "original_definition": {
+    "source": "anthropics/skills/webapp-testing/SKILL.md",
+    "skill_name": "webapp-testing",
+    "skill_description": "Web application testing toolkit using Playwright with helper scripts for server lifecycle management."
+  },
+  "decomposition": {
+    "actions": [
+      {
+        "id": "a_001",
+        "name": "Read Static HTML",
+        "action_type": "io_read",
+        "description": "讀取靜態 HTML 檔案，識別可用的 CSS 選擇器",
+        "deterministic": true,
+        "immutable_elements": ["target: static HTML"],
+        "mutable_elements": ["file_path"],
+        "side_effects": []
+      },
+      {
+        "id": "a_002",
+        "name": "Launch Server via Helper",
+        "action_type": "external_call",
+        "description": "使用 scripts/with_server.py 啟動開發伺服器並管理生命週期",
+        "deterministic": true,
+        "immutable_elements": ["tool: scripts/with_server.py"],
+        "mutable_elements": ["server_command", "port"],
+        "side_effects": ["process_spawn", "network_bind"]
+      },
+      {
+        "id": "a_003",
+        "name": "Navigate and Wait",
+        "action_type": "external_call",
+        "description": "使用 Playwright 導航至目標 URL 並等待 networkidle",
+        "deterministic": true,
+        "immutable_elements": ["wait_condition: networkidle", "browser: Chromium headless"],
+        "mutable_elements": ["target_url"],
+        "side_effects": ["network_connection"]
+      },
+      {
+        "id": "a_004",
+        "name": "Inspect Rendered State",
+        "action_type": "io_read",
+        "description": "截圖或讀取 DOM 以偵察渲染後的頁面狀態",
+        "deterministic": true,
+        "immutable_elements": [],
+        "mutable_elements": ["inspection_method"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_005",
+        "name": "Execute Test Actions",
+        "action_type": "external_call",
+        "description": "根據識別的選擇器執行 Playwright 測試動作（點擊、輸入、斷言等）",
+        "deterministic": false,
+        "immutable_elements": ["framework: Playwright"],
+        "mutable_elements": ["selectors", "actions", "assertions"],
+        "side_effects": ["browser_state_change"]
+      },
+      {
+        "id": "a_006",
+        "name": "Close Browser",
+        "action_type": "state_change",
+        "description": "完成測試後關閉 Chromium 瀏覽器",
+        "deterministic": true,
+        "immutable_elements": [],
+        "mutable_elements": [],
+        "side_effects": ["process_termination"]
+      }
+    ],
+    "rules": [
+      {
+        "id": "r_001",
+        "name": "Determine App Type",
+        "condition_type": "type_check",
+        "condition_expression": "classify as: static_html | dynamic_no_server | dynamic_server_running",
+        "returns": "classification",
+        "fail_action": "branch",
+        "branching_targets": ["a_001", "a_002", "a_004"]
+      },
+      {
+        "id": "r_002",
+        "name": "Wait Before DOM Inspection",
+        "condition_type": "state_check",
+        "condition_expression": "for dynamic apps, must wait for networkidle before inspecting DOM",
+        "returns": "boolean",
+        "fail_action": "halt",
+        "branching_targets": []
+      },
+      {
+        "id": "r_003",
+        "name": "Headless Mode Required",
+        "condition_type": "validation",
+        "condition_expression": "Chromium must be launched in headless mode",
+        "returns": "boolean",
+        "fail_action": "error_throw",
+        "branching_targets": []
+      }
+    ],
+    "directives": [
+      {
+        "id": "d_001",
+        "name": "Don't Read Script Source",
+        "directive_type": "constraint",
+        "description": "避免直接閱讀輔助腳本原始碼（太大會佔用 context），改用 --help 查看用法",
+        "decomposable": false,
+        "related_elements": ["a_002"]
+      },
+      {
+        "id": "d_002",
+        "name": "Recon Before Act",
+        "directive_type": "strategy",
+        "description": "對動態應用，先偵察（截圖/DOM）再執行測試動作",
+        "decomposable": false,
+        "related_elements": ["a_004", "a_005"]
+      }
+    ]
+  },
+  "execution_paths": [
+    {
+      "path_id": 1,
+      "sequence": ["r_001", "a_001", "a_005", "a_006"],
+      "condition": "靜態 HTML 測試",
+      "expected_outcome": "靜態頁面測試完成",
+      "probability": "25%"
+    },
+    {
+      "path_id": 2,
+      "sequence": ["r_001", "a_002", "a_003", "r_002", "a_004", "a_005", "a_006"],
+      "condition": "動態應用且需啟動伺服器",
+      "expected_outcome": "動態應用測試完成",
+      "probability": "50%"
+    },
+    {
+      "path_id": 3,
+      "sequence": ["r_001", "a_003", "r_002", "a_004", "a_005", "a_006"],
+      "condition": "動態應用且伺服器已運行",
+      "expected_outcome": "測試動作執行完成",
+      "probability": "25%"
+    }
+  ],
+  "parser_meta": {
+    "paths_enumerated": 3,
+    "max_paths_exceeded": false,
+    "decomposition_depth": 2,
+    "directives_expandable": 0,
+    "requires_deep_parse": false
+  }
+}

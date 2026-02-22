@@ -1,0 +1,185 @@
+{
+  "$schema": "../schema/skill-decomposition.schema.json",
+  "meta": {
+    "skill_id": "claude__anthropic__xlsx",
+    "name": "xlsx",
+    "skill_layer": "claude_skill",
+    "title": "XLSX Skill",
+    "description": "試算表建立、編輯與分析（.xlsx/.xlsm/.csv/.tsv），支援財務模型標準、公式驗證與格式化",
+    "schema_version": "2.1.0",
+    "parse_timestamp": "2026-02-22T00:00:00.000Z",
+    "parser_version": "skill-0 v2.1-equivalence",
+    "parsed_by": "claude-opus-manual"
+  },
+  "original_definition": {
+    "source": "anthropics/skills/xlsx/SKILL.md",
+    "skill_name": "xlsx",
+    "skill_description": "Spreadsheet creation, editing, and analysis with financial model standards, formula verification, and professional formatting."
+  },
+  "decomposition": {
+    "actions": [
+      {
+        "id": "a_001",
+        "name": "Read Spreadsheet Data",
+        "action_type": "io_read",
+        "description": "使用 pandas 讀取 xlsx/csv/tsv 資料進行分析",
+        "deterministic": true,
+        "immutable_elements": ["tool: pandas"],
+        "mutable_elements": ["file_path", "sheet_name"],
+        "side_effects": ["memory_allocation"]
+      },
+      {
+        "id": "a_002",
+        "name": "Create Formatted Spreadsheet",
+        "action_type": "io_write",
+        "description": "使用 openpyxl 建立含格式化的 Excel 檔案",
+        "deterministic": true,
+        "immutable_elements": ["tool: openpyxl", "output_format: xlsx"],
+        "mutable_elements": ["data", "styles", "formulas"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_003",
+        "name": "Insert Excel Formulas",
+        "action_type": "compute",
+        "description": "在儲存格中插入 Excel 原生公式（非 Python 計算值）",
+        "deterministic": true,
+        "immutable_elements": ["formula_type: Excel native"],
+        "mutable_elements": ["cell_reference", "formula_expression"],
+        "side_effects": []
+      },
+      {
+        "id": "a_004",
+        "name": "Apply Financial Formatting",
+        "action_type": "transform",
+        "description": "套用財務模型色彩編碼與數字格式（藍=輸入、黑=公式、綠=跨表連結、紅=外部連結）",
+        "deterministic": true,
+        "immutable_elements": ["color_code: blue/black/green/red", "currency_format: $#,##0"],
+        "mutable_elements": ["cell_ranges", "format_rules"],
+        "side_effects": []
+      },
+      {
+        "id": "a_005",
+        "name": "Recalculate Formulas",
+        "action_type": "external_call",
+        "description": "執行 scripts/recalc.py 重新計算所有公式",
+        "deterministic": true,
+        "immutable_elements": ["tool: scripts/recalc.py"],
+        "mutable_elements": ["file_path"],
+        "side_effects": ["file_modification"]
+      },
+      {
+        "id": "a_006",
+        "name": "Verify Formula Output",
+        "action_type": "io_read",
+        "description": "檢查輸出 JSON 中是否有 #REF!, #DIV/0!, #VALUE!, #NAME? 錯誤",
+        "deterministic": true,
+        "immutable_elements": ["error_patterns: #REF!, #DIV/0!, #VALUE!, #NAME?"],
+        "mutable_elements": ["output_json"],
+        "side_effects": []
+      }
+    ],
+    "rules": [
+      {
+        "id": "r_001",
+        "name": "No Hardcoded Values in Formulas",
+        "condition_type": "validation",
+        "condition_expression": "formulas must reference assumption cells, never contain hardcoded numbers",
+        "returns": "boolean",
+        "fail_action": "error_throw",
+        "branching_targets": []
+      },
+      {
+        "id": "r_002",
+        "name": "Zero Formula Errors Check",
+        "condition_type": "consistency_check",
+        "condition_expression": "output must contain zero formula errors (#REF!, #DIV/0!, #VALUE!, #NAME?)",
+        "returns": "boolean",
+        "fail_action": "halt",
+        "branching_targets": []
+      },
+      {
+        "id": "r_003",
+        "name": "Never Use data_only=True on Save",
+        "condition_type": "validation",
+        "condition_expression": "openpyxl save must not use data_only=True (permanently destroys formulas)",
+        "returns": "boolean",
+        "fail_action": "error_throw",
+        "branching_targets": []
+      },
+      {
+        "id": "r_004",
+        "name": "Preserve Existing Template",
+        "condition_type": "state_check",
+        "condition_expression": "when modifying existing file, preserve template structure and formatting",
+        "returns": "boolean",
+        "fail_action": "halt",
+        "branching_targets": []
+      }
+    ],
+    "directives": [
+      {
+        "id": "d_001",
+        "name": "Financial Model Color Standard",
+        "directive_type": "knowledge",
+        "description": "財務模型色彩標準：藍=硬編碼輸入、黑=公式、綠=跨表連結、紅=外部連結",
+        "decomposable": false,
+        "related_elements": ["a_004"]
+      },
+      {
+        "id": "d_002",
+        "name": "Use Excel Formulas Not Python",
+        "directive_type": "principle",
+        "description": "永遠使用 Excel 原生公式而非 Python 計算的硬編碼值",
+        "decomposable": false,
+        "related_elements": ["a_003", "r_001"]
+      },
+      {
+        "id": "d_003",
+        "name": "Professional Font Requirement",
+        "directive_type": "constraint",
+        "description": "輸出必須使用專業字型（Arial, Times New Roman）",
+        "decomposable": false,
+        "related_elements": ["a_002"]
+      },
+      {
+        "id": "d_004",
+        "name": "Assumptions Isolation",
+        "directive_type": "principle",
+        "description": "所有假設必須隔離在專用儲存格中，絕不硬編碼進公式",
+        "decomposable": false,
+        "related_elements": ["r_001"]
+      }
+    ]
+  },
+  "execution_paths": [
+    {
+      "path_id": 1,
+      "sequence": ["a_001", "a_002", "a_003", "a_004", "r_001", "a_005", "a_006", "r_002", "d_003"],
+      "condition": "建立新的財務模型試算表",
+      "expected_outcome": "符合財務標準的 Excel 檔案",
+      "probability": "40%"
+    },
+    {
+      "path_id": 2,
+      "sequence": ["a_001", "r_004", "a_003", "a_005", "a_006", "r_002"],
+      "condition": "編輯現有試算表",
+      "expected_outcome": "保留範本的更新試算表",
+      "probability": "35%"
+    },
+    {
+      "path_id": 3,
+      "sequence": ["a_001"],
+      "condition": "僅分析資料",
+      "expected_outcome": "資料分析結果",
+      "probability": "25%"
+    }
+  ],
+  "parser_meta": {
+    "paths_enumerated": 3,
+    "max_paths_exceeded": false,
+    "decomposition_depth": 2,
+    "directives_expandable": 0,
+    "requires_deep_parse": false
+  }
+}

@@ -1,0 +1,243 @@
+{
+  "$schema": "../schema/skill-decomposition.schema.json",
+  "meta": {
+    "skill_id": "claude__anthropic__pdf",
+    "name": "pdf",
+    "skill_layer": "claude_skill",
+    "title": "PDF Skill",
+    "description": "PDF 文件處理工具套件：擷取文字/表格、建立新 PDF、合併/分割文件、表單填寫、加密解密",
+    "schema_version": "2.1.0",
+    "parse_timestamp": "2026-02-22T00:00:00.000Z",
+    "parser_version": "skill-0 v2.1-equivalence",
+    "parsed_by": "claude-opus-manual"
+  },
+  "original_definition": {
+    "source": "anthropics/skills/pdf/SKILL.md",
+    "skill_name": "pdf",
+    "skill_description": "Comprehensive PDF manipulation toolkit for extracting text and tables, creating new PDFs, merging/splitting documents, handling forms, and security operations."
+  },
+  "decomposition": {
+    "actions": [
+      {
+        "id": "a_001",
+        "name": "Extract Text from PDF",
+        "action_type": "io_read",
+        "description": "使用 pdfplumber 或 pypdf 從 PDF 擷取純文字內容",
+        "deterministic": true,
+        "immutable_elements": ["input_format: PDF", "output_format: text"],
+        "mutable_elements": ["file_path", "page_range"],
+        "side_effects": ["memory_allocation"]
+      },
+      {
+        "id": "a_002",
+        "name": "Extract Tables from PDF",
+        "action_type": "io_read",
+        "description": "從 PDF 擷取表格資料並轉為 DataFrame 或 Excel",
+        "deterministic": true,
+        "immutable_elements": ["input_format: PDF", "output_format: DataFrame/Excel"],
+        "mutable_elements": ["file_path", "table_index"],
+        "side_effects": ["memory_allocation"]
+      },
+      {
+        "id": "a_003",
+        "name": "Extract Images from PDF",
+        "action_type": "io_read",
+        "description": "使用 pdfimages 從 PDF 擷取嵌入圖片",
+        "deterministic": true,
+        "immutable_elements": ["tool: pdfimages"],
+        "mutable_elements": ["file_path", "output_directory"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_004",
+        "name": "OCR Scanned PDF",
+        "action_type": "io_read",
+        "description": "使用 pytesseract 對掃描 PDF 進行光學字元辨識",
+        "deterministic": false,
+        "immutable_elements": ["tool: pytesseract"],
+        "mutable_elements": ["file_path", "language"],
+        "side_effects": ["memory_allocation"]
+      },
+      {
+        "id": "a_005",
+        "name": "Create New PDF",
+        "action_type": "io_write",
+        "description": "使用 reportlab 建立新 PDF，支援文字、圖片、多頁佈局",
+        "deterministic": true,
+        "immutable_elements": ["tool: reportlab", "output_format: PDF"],
+        "mutable_elements": ["content", "layout", "fonts"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_006",
+        "name": "Merge PDFs",
+        "action_type": "transform",
+        "description": "將多個 PDF 檔案合併為單一文件",
+        "deterministic": true,
+        "immutable_elements": ["output_format: PDF"],
+        "mutable_elements": ["input_files", "order"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_007",
+        "name": "Split PDF",
+        "action_type": "transform",
+        "description": "將 PDF 分割為個別頁面或指定範圍的子文件",
+        "deterministic": true,
+        "immutable_elements": ["output_format: PDF"],
+        "mutable_elements": ["file_path", "page_ranges"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_008",
+        "name": "Rotate PDF Pages",
+        "action_type": "transform",
+        "description": "旋轉 PDF 中的指定頁面",
+        "deterministic": true,
+        "immutable_elements": ["output_format: PDF"],
+        "mutable_elements": ["file_path", "pages", "angle"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_009",
+        "name": "Add Watermark",
+        "action_type": "transform",
+        "description": "在 PDF 頁面上加入浮水印",
+        "deterministic": true,
+        "immutable_elements": ["output_format: PDF"],
+        "mutable_elements": ["file_path", "watermark_content", "opacity"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_010",
+        "name": "Encrypt/Decrypt PDF",
+        "action_type": "state_change",
+        "description": "對 PDF 進行密碼保護加密或解密操作",
+        "deterministic": true,
+        "immutable_elements": ["output_format: PDF"],
+        "mutable_elements": ["file_path", "password"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_011",
+        "name": "Fill PDF Form",
+        "action_type": "io_write",
+        "description": "填寫 PDF 表單欄位（遵循 FORMS.md 指引）",
+        "deterministic": true,
+        "immutable_elements": ["output_format: PDF"],
+        "mutable_elements": ["file_path", "form_data"],
+        "side_effects": ["file_system_write"]
+      }
+    ],
+    "rules": [
+      {
+        "id": "r_001",
+        "name": "Determine Task Type",
+        "condition_type": "type_check",
+        "condition_expression": "classify user request into: read | create | manipulate | security | form",
+        "returns": "classification",
+        "fail_action": "escalate",
+        "branching_targets": ["a_001", "a_005", "a_006", "a_010", "a_011"]
+      },
+      {
+        "id": "r_002",
+        "name": "Check PDF Exists",
+        "condition_type": "existence_check",
+        "condition_expression": "verify input PDF file exists at specified path",
+        "returns": "boolean",
+        "fail_action": "error_throw",
+        "branching_targets": []
+      },
+      {
+        "id": "r_003",
+        "name": "Check PDF Is Scanned",
+        "condition_type": "state_check",
+        "condition_expression": "determine if PDF contains selectable text or is scanned image",
+        "returns": "boolean",
+        "fail_action": "branch",
+        "branching_targets": ["a_001", "a_004"]
+      },
+      {
+        "id": "r_004",
+        "name": "Validate Sub/Superscript Syntax",
+        "condition_type": "validation",
+        "condition_expression": "ensure XML tags <sub> and <super> are properly used in reportlab",
+        "returns": "boolean",
+        "fail_action": "error_throw",
+        "branching_targets": []
+      }
+    ],
+    "directives": [
+      {
+        "id": "d_001",
+        "name": "Tool Selection Strategy",
+        "directive_type": "strategy",
+        "description": "根據任務類型選擇最適合的工具：pdfplumber 用於文字擷取、reportlab 用於建立、pypdf 用於操作",
+        "decomposable": true,
+        "decomposition_hint": "可分解為每個工具的選擇條件規則",
+        "related_elements": ["r_001"]
+      },
+      {
+        "id": "d_002",
+        "name": "User Must Provide PDF Files",
+        "directive_type": "constraint",
+        "description": "使用者必須提供 PDF 檔案和明確的操作目標才能開始處理",
+        "decomposable": false,
+        "related_elements": ["r_002"]
+      },
+      {
+        "id": "d_003",
+        "name": "Output Quality Assurance",
+        "directive_type": "completion",
+        "description": "所有 PDF 操作完成後須驗證輸出檔案的完整性與正確性",
+        "decomposable": true,
+        "decomposition_hint": "可分解為檔案大小檢查、頁數驗證、內容抽樣比對",
+        "related_elements": ["a_005", "a_006", "a_007"]
+      }
+    ]
+  },
+  "execution_paths": [
+    {
+      "path_id": 1,
+      "sequence": ["r_002", "r_001", "r_003", "a_001", "d_003"],
+      "condition": "使用者要求擷取可選取文字的 PDF 內容",
+      "expected_outcome": "文字內容成功擷取",
+      "probability": "40%"
+    },
+    {
+      "path_id": 2,
+      "sequence": ["r_002", "r_001", "r_003", "a_004", "d_003"],
+      "condition": "使用者要求擷取掃描 PDF 的內容",
+      "expected_outcome": "OCR 文字成功擷取",
+      "probability": "15%"
+    },
+    {
+      "path_id": 3,
+      "sequence": ["r_001", "a_005", "r_004", "d_003"],
+      "condition": "使用者要求建立新 PDF",
+      "expected_outcome": "新 PDF 檔案成功建立",
+      "probability": "20%"
+    },
+    {
+      "path_id": 4,
+      "sequence": ["r_002", "r_001", "a_006", "d_003"],
+      "condition": "使用者要求合併多個 PDF",
+      "expected_outcome": "PDF 合併完成",
+      "probability": "10%"
+    },
+    {
+      "path_id": 5,
+      "sequence": ["r_002", "r_001", "a_010", "d_003"],
+      "condition": "使用者要求加密或解密 PDF",
+      "expected_outcome": "PDF 安全操作完成",
+      "probability": "5%"
+    }
+  ],
+  "parser_meta": {
+    "paths_enumerated": 5,
+    "max_paths_exceeded": false,
+    "decomposition_depth": 2,
+    "directives_expandable": 2,
+    "requires_deep_parse": false
+  }
+}

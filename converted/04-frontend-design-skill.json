@@ -1,0 +1,152 @@
+{
+  "$schema": "../schema/skill-decomposition.schema.json",
+  "meta": {
+    "skill_id": "claude__anthropic__frontend_design",
+    "name": "frontend-design",
+    "skill_layer": "claude_skill",
+    "title": "Frontend Design Skill",
+    "description": "前端介面設計框架，強調獨特大膽美學方向、非通用字型、CSS 動效與不對稱佈局",
+    "schema_version": "2.1.0",
+    "parse_timestamp": "2026-02-22T00:00:00.000Z",
+    "parser_version": "skill-0 v2.1-equivalence",
+    "parsed_by": "claude-opus-manual"
+  },
+  "original_definition": {
+    "source": "anthropics/skills/frontend-design/SKILL.md",
+    "skill_name": "frontend-design",
+    "skill_description": "Framework for creating distinctive frontend interfaces with bold aesthetic directions, unconventional typography, and intentional design."
+  },
+  "decomposition": {
+    "actions": [
+      {
+        "id": "a_001",
+        "name": "Choose Aesthetic Direction",
+        "action_type": "llm_inference",
+        "description": "在編碼前選擇大膽的美學方向（極簡、極繁、復古未來、裝飾藝術等）",
+        "deterministic": false,
+        "immutable_elements": ["must_be_bold", "must_be_intentional"],
+        "mutable_elements": ["aesthetic_style", "project_context"],
+        "side_effects": []
+      },
+      {
+        "id": "a_002",
+        "name": "Select Typography",
+        "action_type": "llm_inference",
+        "description": "選擇有個性、非通用的字型組合",
+        "deterministic": false,
+        "immutable_elements": ["exclude: Arial, Inter, Roboto, system fonts"],
+        "mutable_elements": ["heading_font", "body_font"],
+        "side_effects": []
+      },
+      {
+        "id": "a_003",
+        "name": "Define Color System",
+        "action_type": "compute",
+        "description": "使用 CSS 變數定義主導色搭配尖銳重點色的調色板",
+        "deterministic": false,
+        "immutable_elements": ["use_css_variables", "dominant_accent_pattern"],
+        "mutable_elements": ["primary_color", "accent_colors"],
+        "side_effects": []
+      },
+      {
+        "id": "a_004",
+        "name": "Implement Layout",
+        "action_type": "io_write",
+        "description": "建構不對稱、重疊、對角線流動的佈局",
+        "deterministic": false,
+        "immutable_elements": ["avoid_cookie_cutter"],
+        "mutable_elements": ["layout_structure", "grid_breaking_elements"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_005",
+        "name": "Add CSS Animations",
+        "action_type": "io_write",
+        "description": "實作純 CSS 動畫，優先使用頁面載入交錯顯示效果",
+        "deterministic": true,
+        "immutable_elements": ["css_only_preferred"],
+        "mutable_elements": ["animation_type", "timing", "stagger_delay"],
+        "side_effects": ["file_system_write"]
+      }
+    ],
+    "rules": [
+      {
+        "id": "r_001",
+        "name": "Reject Generic Fonts",
+        "condition_type": "validation",
+        "condition_expression": "font_family NOT IN ['Arial', 'Inter', 'Roboto', 'system-ui', 'sans-serif']",
+        "returns": "boolean",
+        "fail_action": "error_throw",
+        "branching_targets": []
+      },
+      {
+        "id": "r_002",
+        "name": "Reject Cliché Color Schemes",
+        "condition_type": "validation",
+        "condition_expression": "reject purple gradients on white backgrounds and similar overused patterns",
+        "returns": "boolean",
+        "fail_action": "error_throw",
+        "branching_targets": []
+      },
+      {
+        "id": "r_003",
+        "name": "Ensure Design Uniqueness",
+        "condition_type": "consistency_check",
+        "condition_expression": "current design must be significantly different from previous generations",
+        "returns": "boolean",
+        "fail_action": "retry",
+        "branching_targets": []
+      }
+    ],
+    "directives": [
+      {
+        "id": "d_001",
+        "name": "Intentionality Over Convention",
+        "directive_type": "principle",
+        "description": "每個設計決定都必須是刻意的，而非預設或慣例",
+        "decomposable": false,
+        "related_elements": ["a_001"]
+      },
+      {
+        "id": "d_002",
+        "name": "Complexity Matches Vision",
+        "directive_type": "principle",
+        "description": "實現複雜度應匹配選擇的美學願景",
+        "decomposable": true,
+        "decomposition_hint": "可分解為每種美學風格的實現指引",
+        "related_elements": ["a_004", "a_005"]
+      },
+      {
+        "id": "d_003",
+        "name": "No Design Should Be The Same",
+        "directive_type": "constraint",
+        "description": "每次生成的設計都應顯著不同，避免重複",
+        "decomposable": false,
+        "related_elements": ["r_003"]
+      }
+    ]
+  },
+  "execution_paths": [
+    {
+      "path_id": 1,
+      "sequence": ["a_001", "a_002", "r_001", "a_003", "r_002", "a_004", "a_005", "r_003", "d_001"],
+      "condition": "使用者要求建立新的前端介面",
+      "expected_outcome": "獨特、大膽的前端設計成品",
+      "probability": "80%"
+    },
+    {
+      "path_id": 2,
+      "sequence": ["a_001", "a_003", "a_004", "r_003"],
+      "condition": "使用者要求調整現有設計的風格",
+      "expected_outcome": "風格重新定義的介面",
+      "probability": "20%"
+    }
+  ],
+  "parser_meta": {
+    "paths_enumerated": 2,
+    "max_paths_exceeded": false,
+    "decomposition_depth": 2,
+    "directives_expandable": 1,
+    "requires_deep_parse": false
+  }
+}

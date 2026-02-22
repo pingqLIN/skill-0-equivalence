@@ -1,0 +1,201 @@
+{
+  "$schema": "../schema/skill-decomposition.schema.json",
+  "meta": {
+    "skill_id": "claude__anthropic__docx",
+    "name": "docx",
+    "skill_layer": "claude_skill",
+    "title": "DOCX Skill",
+    "description": "Word 文件建立、編輯與分析，支援追蹤變更、註解、XML 直接操作與 docx-js 建立",
+    "schema_version": "2.1.0",
+    "parse_timestamp": "2026-02-22T00:00:00.000Z",
+    "parser_version": "skill-0 v2.1-equivalence",
+    "parsed_by": "claude-opus-manual"
+  },
+  "original_definition": {
+    "source": "anthropics/skills/docx/SKILL.md",
+    "skill_name": "docx",
+    "skill_description": "Comprehensive document creation, editing, and analysis with support for tracked changes, comments, and formatting preservation."
+  },
+  "decomposition": {
+    "actions": [
+      {
+        "id": "a_001",
+        "name": "Read DOCX via Pandoc",
+        "action_type": "io_read",
+        "description": "使用 pandoc 將 docx 轉換為 markdown 以讀取內容",
+        "deterministic": true,
+        "immutable_elements": ["tool: pandoc", "output_format: markdown"],
+        "mutable_elements": ["file_path"],
+        "side_effects": []
+      },
+      {
+        "id": "a_002",
+        "name": "Unpack DOCX to XML",
+        "action_type": "io_read",
+        "description": "使用 unpack.py 將 docx ZIP 檔案解壓為原始 OOXML",
+        "deterministic": true,
+        "immutable_elements": ["tool: scripts/office/unpack.py"],
+        "mutable_elements": ["file_path", "output_directory"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_003",
+        "name": "Create New DOCX",
+        "action_type": "io_write",
+        "description": "使用 docx-js npm 套件建立新 Word 文件",
+        "deterministic": true,
+        "immutable_elements": ["tool: docx npm package", "output_format: docx"],
+        "mutable_elements": ["content", "page_size", "styles"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_004",
+        "name": "Edit Document XML",
+        "action_type": "transform",
+        "description": "直接編輯解壓後的 document.xml 內容",
+        "deterministic": true,
+        "immutable_elements": ["format: OOXML"],
+        "mutable_elements": ["xml_content", "target_elements"],
+        "side_effects": []
+      },
+      {
+        "id": "a_005",
+        "name": "Pack XML to DOCX",
+        "action_type": "io_write",
+        "description": "使用 pack.py 將修改後的 XML 重新打包為 docx",
+        "deterministic": true,
+        "immutable_elements": ["tool: scripts/office/pack.py"],
+        "mutable_elements": ["input_directory", "output_path", "original_file"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_006",
+        "name": "Insert Tracked Changes",
+        "action_type": "transform",
+        "description": "在 XML 中插入 w:ins 和 w:del 標籤實現追蹤變更",
+        "deterministic": true,
+        "immutable_elements": ["tag: w:ins", "tag: w:del"],
+        "mutable_elements": ["changed_text", "author", "date"],
+        "side_effects": []
+      }
+    ],
+    "rules": [
+      {
+        "id": "r_001",
+        "name": "Determine Operation Mode",
+        "condition_type": "type_check",
+        "condition_expression": "classify task into: read | create_new | edit_existing",
+        "returns": "classification",
+        "fail_action": "escalate",
+        "branching_targets": ["a_001", "a_003", "a_002"]
+      },
+      {
+        "id": "r_002",
+        "name": "Check If External Document",
+        "condition_type": "state_check",
+        "condition_expression": "determine if document belongs to another author (requires redlining)",
+        "returns": "boolean",
+        "fail_action": "branch",
+        "branching_targets": ["a_006"]
+      },
+      {
+        "id": "r_003",
+        "name": "Validate No Newline Characters",
+        "condition_type": "validation",
+        "condition_expression": "ensure no literal \\n used; must use Paragraph elements instead",
+        "returns": "boolean",
+        "fail_action": "error_throw",
+        "branching_targets": []
+      },
+      {
+        "id": "r_004",
+        "name": "Validate Table Width Format",
+        "condition_type": "validation",
+        "condition_expression": "tables must use WidthType.DXA with dual widths (columnWidths + per-cell width)",
+        "returns": "boolean",
+        "fail_action": "error_throw",
+        "branching_targets": []
+      },
+      {
+        "id": "r_005",
+        "name": "Validate Shading Type",
+        "condition_type": "validation",
+        "condition_expression": "must use ShadingType.CLEAR, never SOLID",
+        "returns": "boolean",
+        "fail_action": "error_throw",
+        "branching_targets": []
+      }
+    ],
+    "directives": [
+      {
+        "id": "d_001",
+        "name": "Minimal Precise Edits",
+        "directive_type": "principle",
+        "description": "只標記實際變更的文字，非整句——追蹤變更時最小化標記範圍",
+        "decomposable": false,
+        "related_elements": ["a_006", "r_002"]
+      },
+      {
+        "id": "d_002",
+        "name": "Smart Typography",
+        "directive_type": "knowledge",
+        "description": "使用智慧引號實體：&#x2019;（撇號）、&#x201C;（左雙引號）等替代普通引號",
+        "decomposable": false,
+        "related_elements": ["a_004"]
+      },
+      {
+        "id": "d_003",
+        "name": "Page Size Must Be Explicit",
+        "directive_type": "constraint",
+        "description": "建立新文件時必須明確設定頁面大小，US Letter = 12240×15840 DXA",
+        "decomposable": false,
+        "related_elements": ["a_003"]
+      },
+      {
+        "id": "d_004",
+        "name": "Read Docs Before Editing",
+        "directive_type": "constraint",
+        "description": "編輯前必須先閱讀相關文件指引（editing.md 等）",
+        "decomposable": false,
+        "related_elements": ["a_002"]
+      }
+    ]
+  },
+  "execution_paths": [
+    {
+      "path_id": 1,
+      "sequence": ["r_001", "a_001"],
+      "condition": "使用者要求讀取 docx 內容",
+      "expected_outcome": "文件內容以 markdown 形式輸出",
+      "probability": "30%"
+    },
+    {
+      "path_id": 2,
+      "sequence": ["r_001", "r_003", "r_004", "r_005", "a_003", "d_003"],
+      "condition": "使用者要求建立新文件",
+      "expected_outcome": "新 docx 檔案建立完成",
+      "probability": "35%"
+    },
+    {
+      "path_id": 3,
+      "sequence": ["r_001", "d_004", "a_002", "r_002", "a_004", "a_006", "a_005", "d_001"],
+      "condition": "使用者要求編輯外部文件（含追蹤變更）",
+      "expected_outcome": "文件編輯完成，追蹤變更已標記",
+      "probability": "25%"
+    },
+    {
+      "path_id": 4,
+      "sequence": ["r_001", "d_004", "a_002", "a_004", "a_005"],
+      "condition": "使用者要求編輯自己的文件（無追蹤變更）",
+      "expected_outcome": "文件編輯完成",
+      "probability": "10%"
+    }
+  ],
+  "parser_meta": {
+    "paths_enumerated": 4,
+    "max_paths_exceeded": false,
+    "decomposition_depth": 2,
+    "directives_expandable": 0,
+    "requires_deep_parse": false
+  }
+}

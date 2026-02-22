@@ -1,0 +1,162 @@
+{
+  "$schema": "../schema/skill-decomposition.schema.json",
+  "meta": {
+    "skill_id": "claude__anthropic__mcp_builder",
+    "name": "mcp-builder",
+    "skill_layer": "claude_skill",
+    "title": "MCP Builder Skill",
+    "description": "MCP 伺服器開發指南，涵蓋研究規劃、實作、審查測試、評估四階段流程",
+    "schema_version": "2.1.0",
+    "parse_timestamp": "2026-02-22T00:00:00.000Z",
+    "parser_version": "skill-0 v2.1-equivalence",
+    "parsed_by": "claude-opus-manual"
+  },
+  "original_definition": {
+    "source": "anthropics/skills/mcp-builder/SKILL.md",
+    "skill_name": "mcp-builder",
+    "skill_description": "Guide for building high-quality MCP servers across four phases: research, implementation, review, and evaluation."
+  },
+  "decomposition": {
+    "actions": [
+      {
+        "id": "a_001",
+        "name": "Research MCP Specs",
+        "action_type": "io_read",
+        "description": "檢閱 modelcontextprotocol.io 的 MCP 規範文件（使用 .md 後綴取得 markdown）",
+        "deterministic": true,
+        "immutable_elements": ["source: modelcontextprotocol.io"],
+        "mutable_elements": ["spec_sections"],
+        "side_effects": []
+      },
+      {
+        "id": "a_002",
+        "name": "Define Input Schemas",
+        "action_type": "io_write",
+        "description": "使用 Zod (TypeScript) 或 Pydantic (Python) 定義工具輸入 schema",
+        "deterministic": true,
+        "immutable_elements": ["validator: Zod|Pydantic"],
+        "mutable_elements": ["schema_definitions"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_003",
+        "name": "Implement Tool Handlers",
+        "action_type": "io_write",
+        "description": "實作 MCP 工具處理器，包含 outputSchema、structuredContent、工具註解",
+        "deterministic": true,
+        "immutable_elements": ["annotations: readOnlyHint, destructiveHint, idempotentHint, openWorldHint"],
+        "mutable_elements": ["tool_logic", "error_messages"],
+        "side_effects": ["file_system_write"]
+      },
+      {
+        "id": "a_004",
+        "name": "Build and Verify",
+        "action_type": "external_call",
+        "description": "執行 npm run build 驗證 TypeScript 編譯",
+        "deterministic": true,
+        "immutable_elements": ["command: npm run build"],
+        "mutable_elements": [],
+        "side_effects": ["compile_output"]
+      },
+      {
+        "id": "a_005",
+        "name": "Test with MCP Inspector",
+        "action_type": "external_call",
+        "description": "使用 npx @modelcontextprotocol/inspector 測試 MCP 伺服器",
+        "deterministic": false,
+        "immutable_elements": ["tool: MCP Inspector"],
+        "mutable_elements": ["server_config"],
+        "side_effects": ["network_connection"]
+      },
+      {
+        "id": "a_006",
+        "name": "Create Evaluation Questions",
+        "action_type": "llm_inference",
+        "description": "建立 10 個獨立、唯讀、複雜、真實、可驗證、穩定的評估問題，輸出為 XML qa_pair",
+        "deterministic": false,
+        "immutable_elements": ["count: 10", "format: XML qa_pair"],
+        "mutable_elements": ["question_content"],
+        "side_effects": ["file_system_write"]
+      }
+    ],
+    "rules": [
+      {
+        "id": "r_001",
+        "name": "Choose Transport Type",
+        "condition_type": "type_check",
+        "condition_expression": "if remote -> streamable HTTP; if local -> stdio",
+        "returns": "classification",
+        "fail_action": "branch",
+        "branching_targets": ["streamable_http", "stdio"]
+      },
+      {
+        "id": "r_002",
+        "name": "API Coverage vs Workflow Balance",
+        "condition_type": "threshold_check",
+        "condition_expression": "when uncertain, prioritize comprehensive API coverage over workflow tools",
+        "returns": "boolean",
+        "fail_action": "default_value",
+        "branching_targets": []
+      },
+      {
+        "id": "r_003",
+        "name": "DRY Principle Check",
+        "condition_type": "consistency_check",
+        "condition_expression": "verify no duplicated logic; consistent error handling; full type coverage",
+        "returns": "boolean",
+        "fail_action": "halt",
+        "branching_targets": []
+      }
+    ],
+    "directives": [
+      {
+        "id": "d_001",
+        "name": "TypeScript Preferred Stack",
+        "directive_type": "preference",
+        "description": "推薦使用 TypeScript 作為 MCP 伺服器的技術棧",
+        "decomposable": false,
+        "related_elements": ["a_002", "a_004"]
+      },
+      {
+        "id": "d_002",
+        "name": "Async/Await for IO",
+        "directive_type": "principle",
+        "description": "所有 I/O 操作必須使用 async/await，提供可操作的錯誤訊息",
+        "decomposable": false,
+        "related_elements": ["a_003"]
+      },
+      {
+        "id": "d_003",
+        "name": "Four-Phase Development",
+        "directive_type": "strategy",
+        "description": "遵循四階段開發流程：研究規劃→實作→審查測試→評估",
+        "decomposable": true,
+        "decomposition_hint": "每個階段可進一步分解為具體步驟",
+        "related_elements": ["a_001", "a_003", "a_005", "a_006"]
+      }
+    ]
+  },
+  "execution_paths": [
+    {
+      "path_id": 1,
+      "sequence": ["a_001", "r_001", "r_002", "a_002", "a_003", "d_002", "a_004", "r_003", "a_005", "a_006"],
+      "condition": "從零開始建立 MCP 伺服器",
+      "expected_outcome": "完整的 MCP 伺服器含測試與評估",
+      "probability": "70%"
+    },
+    {
+      "path_id": 2,
+      "sequence": ["a_001", "a_003", "a_004", "a_005"],
+      "condition": "擴充現有 MCP 伺服器的工具",
+      "expected_outcome": "新工具已新增並通過測試",
+      "probability": "30%"
+    }
+  ],
+  "parser_meta": {
+    "paths_enumerated": 2,
+    "max_paths_exceeded": false,
+    "decomposition_depth": 2,
+    "directives_expandable": 1,
+    "requires_deep_parse": false
+  }
+}

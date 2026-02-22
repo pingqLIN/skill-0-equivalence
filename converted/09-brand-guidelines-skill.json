@@ -1,0 +1,127 @@
+{
+  "$schema": "../schema/skill-decomposition.schema.json",
+  "meta": {
+    "skill_id": "claude__anthropic__brand_guidelines",
+    "name": "brand-guidelines",
+    "skill_layer": "claude_skill",
+    "title": "Brand Guidelines Skill",
+    "description": "Anthropic 品牌視覺規範應用，包含色彩、字型、重點色循環與背景感知選色",
+    "schema_version": "2.1.0",
+    "parse_timestamp": "2026-02-22T00:00:00.000Z",
+    "parser_version": "skill-0 v2.1-equivalence",
+    "parsed_by": "claude-opus-manual"
+  },
+  "original_definition": {
+    "source": "anthropics/skills/brand-guidelines/SKILL.md",
+    "skill_name": "brand-guidelines",
+    "skill_description": "Anthropic brand visual identity application tool for styling artifacts with brand colors, typography, and accent cycling."
+  },
+  "decomposition": {
+    "actions": [
+      {
+        "id": "a_001",
+        "name": "Apply Brand Colors",
+        "action_type": "transform",
+        "description": "套用 Anthropic 品牌色彩：深色 #141413、淺色 #faf9f5、中灰 #b0aea5、淺灰 #e8e6dc",
+        "deterministic": true,
+        "immutable_elements": ["dark: #141413", "light: #faf9f5", "mid_gray: #b0aea5", "light_gray: #e8e6dc"],
+        "mutable_elements": ["target_elements"],
+        "side_effects": []
+      },
+      {
+        "id": "a_002",
+        "name": "Apply Brand Typography",
+        "action_type": "transform",
+        "description": "套用品牌字型：標題用 Poppins (24pt+, Arial 備用)、內文用 Lora (Georgia 備用)",
+        "deterministic": true,
+        "immutable_elements": ["heading: Poppins/Arial", "body: Lora/Georgia", "heading_min_size: 24pt"],
+        "mutable_elements": ["text_elements"],
+        "side_effects": []
+      },
+      {
+        "id": "a_003",
+        "name": "Cycle Accent Colors",
+        "action_type": "compute",
+        "description": "非文字形狀使用重點色循環：橘 #d97757 → 藍 #6a9bcc → 綠 #788c5d",
+        "deterministic": true,
+        "immutable_elements": ["orange: #d97757", "blue: #6a9bcc", "green: #788c5d", "order: orange→blue→green"],
+        "mutable_elements": ["shape_elements"],
+        "side_effects": []
+      },
+      {
+        "id": "a_004",
+        "name": "Detect Background and Adjust",
+        "action_type": "compute",
+        "description": "智慧背景感知色彩選擇，根據背景明暗自動調整前景色",
+        "deterministic": true,
+        "immutable_elements": ["background_aware_selection"],
+        "mutable_elements": ["background_color", "foreground_elements"],
+        "side_effects": []
+      },
+      {
+        "id": "a_005",
+        "name": "Apply via python-pptx",
+        "action_type": "io_write",
+        "description": "使用 python-pptx 的 RGBColor 類別精確套用品牌色彩",
+        "deterministic": true,
+        "immutable_elements": ["tool: python-pptx", "color_class: RGBColor"],
+        "mutable_elements": ["target_presentation"],
+        "side_effects": ["file_system_write"]
+      }
+    ],
+    "rules": [
+      {
+        "id": "r_001",
+        "name": "Font Fallback Check",
+        "condition_type": "existence_check",
+        "condition_expression": "check if Poppins/Lora fonts are installed; if not, use Arial/Georgia fallback",
+        "returns": "boolean",
+        "fail_action": "default_value",
+        "branching_targets": []
+      },
+      {
+        "id": "r_002",
+        "name": "Heading Size Minimum",
+        "condition_type": "range_check",
+        "condition_expression": "Poppins font must only be used at 24pt or above",
+        "returns": "boolean",
+        "fail_action": "error_throw",
+        "branching_targets": []
+      }
+    ],
+    "directives": [
+      {
+        "id": "d_001",
+        "name": "Precise Brand Matching",
+        "directive_type": "principle",
+        "description": "使用 RGB 色彩值進行精確品牌匹配，不使用近似色",
+        "decomposable": false,
+        "related_elements": ["a_001", "a_003"]
+      },
+      {
+        "id": "d_002",
+        "name": "Graceful Font Degradation",
+        "directive_type": "strategy",
+        "description": "字型在未安裝時應優雅降級至備用字型，不影響整體視覺呈現",
+        "decomposable": false,
+        "related_elements": ["r_001", "a_002"]
+      }
+    ]
+  },
+  "execution_paths": [
+    {
+      "path_id": 1,
+      "sequence": ["a_004", "a_001", "r_001", "a_002", "r_002", "a_003", "a_005", "d_001"],
+      "condition": "使用者要求對成品套用 Anthropic 品牌風格",
+      "expected_outcome": "符合品牌規範的視覺成品",
+      "probability": "100%"
+    }
+  ],
+  "parser_meta": {
+    "paths_enumerated": 1,
+    "max_paths_exceeded": false,
+    "decomposition_depth": 1,
+    "directives_expandable": 0,
+    "requires_deep_parse": false
+  }
+}
